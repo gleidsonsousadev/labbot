@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(ADMIN)
+
+  laboratory    Laboratory?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model Laboratory {
+  id              String   @id @default(cuid())
+  name            String
+  cnpj            String?  @unique
+  phone           String?
+  address         String?
+  logo            String?
+
+  whatsappNumber  String?
+  whatsappApiKey  String?
+  whatsappActive  Boolean  @default(false)
+
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subscription    Subscription?
+  exames          Exame[]
+  orcamentos      Orcamento[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("laboratories")
+}
+
+model Subscription {
+  id                String   @id @default(cuid())
+  laboratoryId      String   @unique
+  laboratory        Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Cascade)
+
+  stripeCustomerId       String?  @unique
+  stripeSubscriptionId   String?  @unique
+  stripePriceId          String?
+  stripeCurrentPeriodEnd DateTime?
+
+  plan              PlanType @default(FREE)
+  status            SubscriptionStatus @default(ACTIVE)
+
+  monthlyQuotaUsed  Int      @default(0)
+  monthlyQuotaLimit Int      @default(50)
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("subscriptions")
+}
+
+enum PlanType {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  TRIALING
+}
+
+model Exame {
+  id              String   @id @default(cuid())
+  laboratoryId    String
+  laboratory      Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Cascade)
+
+  nome            String
+  sinonimos       String[]
+  codigoTUSS      String?
+
+  precoNormal     Decimal  @db.Decimal(10, 2)
+  precoUrgente    Decimal? @db.Decimal(10, 2)
+  precoConvenio   Decimal? @db.Decimal(10, 2)
+
+  preparo         String?  @db.Text
+  tempoResultado  String?
+  ativo           Boolean  @default(true)
+
+  orcamentoItems  OrcamentoItem[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([laboratoryId])
+  @@index([nome])
+  @@map("exames")
+}
+
+model Orcamento {
+  id              String   @id @default(cuid())
+  laboratoryId    String
+  laboratory      Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Cascade)
+
+  telefoneCliente String
+  nomeCliente     String?
+
+  imagemPedido    String?
+  examesDetectados Json?
+
+  valorTotal      Decimal  @db.Decimal(10, 2)
+  descontoAplicado Decimal @db.Decimal(5, 2) @default(0)
+  valorFinal      Decimal  @db.Decimal(10, 2)
+
+  status          OrcamentoStatus @default(ENVIADO)
+
+  items           OrcamentoItem[]
+
+  enviadoEm       DateTime @default(now())
+  agendadoEm      DateTime?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([laboratoryId])
+  @@index([telefoneCliente])
+  @@index([status])
+  @@map("orcamentos")
+}
+
+enum OrcamentoStatus {
+  ENVIADO
+  VISUALIZADO
+  AGENDADO
+  PERDIDO
+}
+
+model OrcamentoItem {
+  id           String    @id @default(cuid())
+  orcamentoId  String
+  orcamento    Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  exameId      String
+  exame        Exame     @relation(fields: [exameId], references: [id])
+
+  quantidade   Int       @default(1)
+  precoUnitario Decimal  @db.Decimal(10, 2)
+  precoTotal   Decimal   @db.Decimal(10, 2)
+
+  @@index([orcamentoId])
+  @@index([exameId])
+  @@map("orcamento_items")
+}
