@@ -1,15 +1,16 @@
-﻿import NextAuth from 'next-auth'
+import NextAuth, { type NextAuthConfig } from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
-import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+
+import { prisma } from '@/lib/prisma'
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
 })
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+export const authOptions: NextAuthConfig = {
   secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   trustHost: true,
   debug: process.env.NODE_ENV === 'development',
@@ -79,8 +80,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async session({ session, token }) {
       if (session.user) {
         ;(session.user as any).id = (token as any).id as string
-        ;(session.user as any).laboratoryId = (token as any).laboratoryId as string
-        ;(session.user as any).plan = (token as any).plan as string
+        ;(session.user as any).laboratoryId = (token as any).laboratoryId as string | undefined
+        ;(session.user as any).plan = (token as any).plan as string | undefined
       }
       return session
     },
@@ -90,4 +91,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       console.error('NextAuth error event:', error)
     },
   },
-})
+}
+
+export const { handlers, signIn, signOut, auth } = NextAuth(authOptions)

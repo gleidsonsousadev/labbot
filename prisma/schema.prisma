@@ -40,6 +40,7 @@ model Laboratory {
   whatsappNumber  String?
   whatsappApiKey  String?
   whatsappActive  Boolean  @default(false)
+  apiKey          String?  @unique
 
   userId          String   @unique
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -47,6 +48,7 @@ model Laboratory {
   subscription    Subscription?
   exames          Exame[]
   orcamentos      Orcamento[]
+  conversations   Conversation[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -117,10 +119,100 @@ model Exame {
   @@map("exames")
 }
 
+model Conversation {
+  id            String     @id @default(cuid())
+  laboratoryId  String
+  laboratory    Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Cascade)
+
+  telefone      String
+  nomeCliente   String?
+
+  status        ConversationStatus @default(ACTIVE)
+  lastMessageAt DateTime            @default(now())
+  unreadCount   Int                 @default(0)
+
+  tags          String[] @default([])
+  notes         String?   @db.Text
+
+  messages      Message[]
+  orcamentos    Orcamento[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([laboratoryId, telefone])
+  @@index([laboratoryId, status])
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+enum ConversationStatus {
+  ACTIVE
+  WAITING
+  QUOTED
+  SCHEDULED
+  CLOSED
+  ARCHIVED
+}
+
+model Message {
+  id             String     @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  content        String     @db.Text
+  contentType    MessageType @default(TEXT)
+
+  mediaUrl       String?
+  mediaMimeType  String?
+  mediaFilename  String?
+
+  direction      MessageDirection
+  status         MessageStatus @default(SENT)
+  sentBy         String?
+
+  sentAt         DateTime @default(now())
+  deliveredAt    DateTime?
+  readAt         DateTime?
+
+  whatsappId     String?  @unique
+
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, sentAt])
+  @@index([whatsappId])
+  @@map("messages")
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  DOCUMENT
+  AUDIO
+  VIDEO
+  STICKER
+  SYSTEM
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
 model Orcamento {
   id              String   @id @default(cuid())
   laboratoryId    String
   laboratory      Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Cascade)
+  conversationId  String?
+  conversation    Conversation? @relation(fields: [conversationId], references: [id])
 
   telefoneCliente String
   nomeCliente     String?
