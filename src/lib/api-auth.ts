@@ -14,14 +14,41 @@ async function findLaboratoryByApiKey(apiKey: string) {
   })
 }
 
-export async function validateApiKey(req: NextRequest): Promise<ValidateApiKeyResult> {
-  const authHeader = req.headers.get('authorization')
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return { valid: false, laboratory: null }
+function extractApiKey(req: NextRequest, fallbackKey?: string | null): string | null {
+  if (fallbackKey) {
+    return fallbackKey
   }
 
-  const apiKey = authHeader.replace('Bearer ', '').trim()
+  const authHeader = req.headers.get('authorization') ?? req.headers.get('Authorization')
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim()
+    if (token) {
+      return token
+    }
+  }
+
+  const xApiKey = req.headers.get('x-api-key')
+  if (xApiKey) {
+    const trimmed = xApiKey.trim()
+    if (trimmed) {
+      return trimmed
+    }
+  }
+
+  const url = new URL(req.url)
+  const queryKey = url.searchParams.get('api_key') ?? url.searchParams.get('key')
+  if (queryKey) {
+    const trimmed = queryKey.trim()
+    if (trimmed) {
+      return trimmed
+    }
+  }
+
+  return null
+}
+
+export async function validateApiKey(req: NextRequest, fallbackKey?: string | null): Promise<ValidateApiKeyResult> {
+  const apiKey = extractApiKey(req, fallbackKey)
 
   if (!apiKey) {
     return { valid: false, laboratory: null }

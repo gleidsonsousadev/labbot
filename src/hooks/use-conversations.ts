@@ -116,10 +116,17 @@ export function useUpdateConversation() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] })
       queryClient.invalidateQueries({ queryKey: ['conversation', variables.id] })
-      toast.success('Conversa atualizada!')
+      toast({
+        title: 'Conversa atualizada',
+        description: 'As informacoes foram salvas com sucesso.',
+      })
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast({
+        title: 'Erro ao atualizar conversa',
+        description: error.message,
+        variant: 'destructive',
+      })
     },
   })
 }
